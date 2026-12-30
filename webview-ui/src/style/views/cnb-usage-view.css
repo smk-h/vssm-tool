@@ -1,0 +1,320 @@
+/**
+ * @file CnbUsageView（CNB 组织用量看板）样式
+ * @see src/views/cnb-usage/cnb-usage-view.tsx
+ * @details 颜色走 --vscode-* 语义变量，卡片底色/描边用 color-mix 与前景色调和，明暗主题自适应。
+ */
+
+.vssm-usage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 14px;
+  overflow-y: auto;
+}
+
+/* ── 顶部：组织名 + 更新时间 + 刷新 / 组织用量管理链接 ────── */
+.vssm-usage-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vssm-usage-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vssm-usage-org {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vssm-usage-updated {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vssm-usage-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.vssm-usage-link:hover {
+  background: var(--vscode-button-hoverBackground);
+  color: var(--vscode-button-foreground);
+  text-decoration: none;
+}
+.vssm-usage-link:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+@keyframes vssm-usage-refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.vssm-usage-actions .is-refreshing svg {
+  animation: vssm-usage-refresh-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vssm-usage-actions .is-refreshing svg {
+    animation: none;
+  }
+}
+
+/* ── 卡片网格：侧栏窄时单列，面板拉宽后自动多列 ──────────── */
+.vssm-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.vssm-usage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 11%, transparent);
+}
+.vssm-usage-card.is-empty {
+  justify-content: flex-start;
+}
+.vssm-usage-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vssm-usage-card-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vssm-usage-card-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.vssm-usage-card-icon.is-credits {
+  background: rgba(122, 95, 208, 0.18);
+  color: #8a72e0;
+}
+.vssm-usage-card-icon.is-build-cpu {
+  background: rgba(0, 183, 195, 0.16);
+  color: #0d9b9b;
+}
+.vssm-usage-card-icon.is-develop-cpu {
+  background: rgba(46, 160, 67, 0.18);
+  color: #2ea043;
+}
+.vssm-usage-card-icon.is-build-gpu {
+  background: rgba(230, 145, 56, 0.18);
+  color: #d18616;
+}
+.vssm-usage-card-icon.is-develop-gpu {
+  background: rgba(210, 80, 120, 0.18);
+  color: #d25078;
+}
+.vssm-usage-card-icon.is-default {
+  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+/* ── 无额度状态 ───────────────────────────────────────────── */
+.vssm-usage-empty {
+  margin: 4px 0 2px;
+  font-size: 13px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* ── 月度额度 / 用量 / 进度条 ─────────────────────────────── */
+.vssm-usage-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.vssm-usage-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.vssm-usage-stat-label {
+  font-size: 10.5px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-stat-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.vssm-usage-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+  overflow: hidden;
+}
+.vssm-usage-bar-fill {
+  display: block;
+  flex: none;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--vscode-progressBar-background, var(--vscode-button-background));
+  transition: width 0.2s ease;
+}
+.vssm-usage-bar-freeze {
+  display: block;
+  flex: none;
+  height: 100%;
+  background: color-mix(
+    in srgb,
+    var(--vscode-progressBar-background, var(--vscode-button-background)) 45%,
+    transparent
+  );
+  transition: width 0.2s ease;
+}
+.vssm-usage-bar.is-high .vssm-usage-bar-fill,
+.vssm-usage-bar.is-high .vssm-usage-bar-freeze {
+  background: var(--vscode-editorWarning-foreground, #cca700);
+}
+.vssm-usage-bar.is-high .vssm-usage-bar-freeze {
+  opacity: 0.5;
+}
+.vssm-usage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-freeze {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-editorInfo-foreground, #3794ff) 12%, transparent);
+  color: var(--vscode-editorInfo-foreground, #3794ff);
+  font-size: 11px;
+}
+.vssm-usage-freeze-value {
+  font-weight: 600;
+}
+
+/* ── 特权额度与到期时间 ──────────────────────────────────── */
+.vssm-usage-privilege {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--vscode-foreground) 16%, transparent);
+}
+.vssm-usage-privilege-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vssm-usage-privilege-label {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-privilege-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+.vssm-usage-share {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+.vssm-usage-privilege-desc {
+  margin: 0;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-expire {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-expire.is-expired {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.vssm-usage-expire-tag {
+  padding: 0 5px;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.vssm-usage-privilege-empty {
+  margin: 0;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* ── 加载 / 错误状态 ─────────────────────────────────────── */
+.vssm-usage-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 12px;
+  text-align: center;
+}
+.vssm-usage-loading,
+.vssm-usage-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  user-select: text;
+}
+.vssm-usage-error {
+  color: var(--vscode-errorForeground, #f48771);
+}

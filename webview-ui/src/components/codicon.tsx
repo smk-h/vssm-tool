@@ -117,6 +117,30 @@ const ICONS = {
       { d: 'M4.2 9h2.4v4.8H4.2z' }
     ]
   },
+  /** usage：三根柱状条（CNB 用量看板标签） */
+  usage: {
+    paths: [{ d: 'M2 9h3v5H2z' }, { d: 'M6.5 6h3v8h-3z' }, { d: 'M11 2.5h3V14h-3z' }]
+  },
+  /** credit：菱形 Credit 图标（AI Credits 卡片） */
+  credit: {
+    paths: [
+      { evenodd: true, d: 'M8 1.5L14.5 8 8 14.5 1.5 8zM8 4.2L4.2 8 8 11.8 11.8 8z' },
+      { d: 'M8 6.2L9.8 8 8 9.8 6.2 8z' }
+    ]
+  },
+  /** cpu：带引脚的芯片轮廓（云原生构建/开发 CPU 卡片） */
+  cpu: {
+    paths: [
+      { evenodd: true, d: 'M4 4h8v8H4zM5.5 5.5v5h5v-5z' },
+      {
+        d: 'M6 1.5h1v2H6zM9 1.5h1v2H9zM6 12.5h1v2H6zM9 12.5h1v2H9zM1.5 6h2v1h-2zM1.5 9h2v1h-2zM12.5 6h2v1h-2zM12.5 9h2v1h-2z'
+      }
+    ]
+  },
+  /** gpu：双核心芯片（云原生构建/开发 GPU 卡片） */
+  gpu: {
+    paths: [{ evenodd: true, d: 'M2 4h12v8H2zM3.5 5.5v5h9v-5z' }, { d: 'M5 6.8h2.3v2.4H5zM8.7 6.8H11v2.4H8.7z' }]
+  },
   /** grid：四窗格（工作区布局），快捷命令「工作区配置」用 */
   grid: {
     paths: [

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { AgentsView } from '@/views/agents/agents-view';
 import { ChatView } from '@/views/chat/chat-view';
+import { CnbUsageView } from '@/views/cnb-usage/cnb-usage-view';
 import { TemplatesView } from '@/views/templates/templates-view';
 
 /**
@@ -15,5 +16,6 @@ import { TemplatesView } from '@/views/templates/templates-view';
 export const VIEW_COMPONENTS: Record<string, ComponentType> = {
   chat: ChatView,
   'vssm-tool-templates': TemplatesView,
-  'vssm-tool-agents': AgentsView
+  'vssm-tool-agents': AgentsView,
+  'vssm-tool-cnb-usage': CnbUsageView
 };

@@ -64,9 +64,29 @@ export interface SnapshottableProvider {
 }
 
 /**
+ * @brief 非树形自定义视图的元信息与可用性契约
+ * @details 这类视图不走 SnapNode 树快照，而是通过各自的专用消息获取数据
+ *          （如 CNB 用量看板走 requestCnbUsage → cnbUsage）。
+ *          host.ts 的 requestViewList 会把所有当前可用的 provider 一起下发到导航栏与欢迎页。
+ */
+export interface CustomViewProvider {
+  /** @brief 对应 package.json 里 view 的 id，也是 webview 侧 views/index.tsx 的登记键 */
+  readonly viewId: string;
+  /** @brief 导航栏展示名 */
+  readonly label: string;
+  /** @brief 导航栏图标名（webview-ui 的 codicon 图标表 key） */
+  readonly icon?: string;
+  /** @brief 当前环境是否展示该视图；缺省视为可用 */
+  isAvailable?(): boolean;
+}
+
+/**
  * @brief 全局 provider 注册表：viewId -> SnapshottableProvider
  */
 export const treeViewRegistry = new Map<string, SnapshottableProvider>();
+
+/** @brief 自定义（非树形）视图注册表：viewId -> CustomViewProvider */
+export const customViewRegistry = new Map<string, CustomViewProvider>();
 
 /** @brief 数据源变更事件：参数是发生变化的 viewId（文件监听触发，host 去抖后重推快照） */
 const sourcesChangedEmitter = new vscode.EventEmitter<string>();
@@ -83,4 +103,12 @@ export function notifySourcesChanged(viewId: string): void {
  */
 export function registerSnapshottableProvider(provider: SnapshottableProvider): void {
   treeViewRegistry.set(provider.viewId, provider);
+}
+
+/**
+ * @brief 注册一个自定义（非树形）视图 provider
+ * @param provider - 实现 CustomViewProvider 的 provider 实例
+ */
+export function registerCustomViewProvider(provider: CustomViewProvider): void {
+  customViewRegistry.set(provider.viewId, provider);
 }

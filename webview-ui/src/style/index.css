@@ -26,4 +26,5 @@
 @import './components/welcome.css';
 @import './views/agents-view.css';
 @import './views/chat-view.css';
+@import './views/cnb-usage-view.css';
 @import './views/templates-view.css';

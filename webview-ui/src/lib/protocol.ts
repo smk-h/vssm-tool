@@ -5,7 +5,7 @@
  *          两个方向各一个联合类型——新增消息时只在这里加一个成员，两端即刻受类型约束，
  *          不再靠 `data.type === '...'` 字符串硬比对。
  *          扩展侧已实现下列全部消息；webview 侧目前用到 ready / sendMessage / requestViewList /
- *          requestExtensionInfo / requestFileIcons / requestSnapshot，其余为已对齐的契约预留。
+ *          requestExtensionInfo / requestFileIcons / requestSnapshot / requestCnbUsage，其余为已对齐的契约预留。
  */
 
 /** @brief 导航栏一个视图入口（扩展侧 viewList 的下发项） */
@@ -72,6 +72,45 @@ export interface SnapNode {
 /** @brief 树节点右键菜单的动作（扩展侧 nodeContextMenu 处理） */
 export type NodeContextAction = 'reveal' | 'copyPath' | 'rename';
 
+/** @brief CNB 用量卡片数值单位：credit 或核时 */
+export type CnbUsageUnit = 'credit' | 'coreHour';
+
+/** @brief 单张用量卡片的月度额度与用量（已换算到展示单位） */
+export interface CnbUsageMonthly {
+  total: number;
+  free: number;
+  used: number;
+  /** @brief 预冻结用量（in-flight 预扣费） */
+  freeze: number;
+}
+
+/** @brief 特权额度（仅当额度大于 0 时存在） */
+export interface CnbUsagePrivilege {
+  amount: number;
+  description: string;
+  /** @brief ISO 到期时间；null 表示永久有效 */
+  expire: string | null;
+}
+
+/** @brief 单张用量卡片（与扩展侧 src/webview/cnb-usage.ts 的 CnbUsageCard 对齐） */
+export interface CnbUsageCard {
+  id: string;
+  label: string;
+  unit: CnbUsageUnit;
+  monthly: CnbUsageMonthly;
+  privilege: CnbUsagePrivilege | null;
+}
+
+/** @brief CNB 组织用量看板数据（与扩展侧 src/webview/cnb-usage.ts 的 CnbUsagePayload 对齐） */
+export interface CnbUsagePayload {
+  organization: string;
+  /** @brief 组织用量管理页面地址 */
+  chargeUrl: string;
+  /** @brief 数据抓取时间（ISO 字符串） */
+  fetchedAt: string;
+  cards: CnbUsageCard[];
+}
+
 /** @brief 页面 → 扩展 */
 export type WebviewMessage =
   | { type: 'ready' }
@@ -89,7 +128,8 @@ export type WebviewMessage =
       /** @brief rename 必填：行内编辑器提交的新名称（reveal 时省略） */
       name?: string;
     }
-  | { type: 'refreshView'; viewId: string };
+  | { type: 'refreshView'; viewId: string }
+  | { type: 'requestCnbUsage' };
 
 /** @brief 扩展 → 页面 */
 export type ExtensionMessage =
@@ -98,4 +138,6 @@ export type ExtensionMessage =
   | { type: 'viewList'; views: ViewListEntry[] }
   | ({ type: 'extensionInfo' } & ExtensionInfo)
   | { type: 'fileIcons'; icons: FileIconSet }
-  | { type: 'snapshot'; viewId: string; tree: SnapNode[] };
+  | { type: 'snapshot'; viewId: string; tree: SnapNode[] }
+  | { type: 'cnbUsage'; ok: true; data: CnbUsagePayload }
+  | { type: 'cnbUsage'; ok: false; error: string; organization: string; chargeUrl: string };

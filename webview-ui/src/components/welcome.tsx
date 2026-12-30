@@ -10,14 +10,16 @@ const BRAND_NAME = 'VSSM Tool';
 const VIEW_DESCRIPTIONS: Record<string, string> = {
   chat: '对话助手，问题随时问',
   'vssm-tool-templates': '内置项目模板浏览与一键初始化',
-  'vssm-tool-agents': '家目录下各 Agent 的配置与技能总览'
+  'vssm-tool-agents': '家目录下各 Agent 的配置与技能总览',
+  'vssm-tool-cnb-usage': '当前 CNB 组织配额与用量总览'
 };
 
 /** @brief 标签图标 → 卡片图标底色的色相类；未登记的图标回退中性色 */
 const ICON_TINTS: Record<string, string> = {
   chat: 'is-chat',
   files: 'is-files',
-  agent: 'is-agent'
+  agent: 'is-agent',
+  usage: 'is-usage'
 };
 
 /**

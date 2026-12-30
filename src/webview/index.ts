@@ -5,6 +5,7 @@
 
 import type { Registration } from '../shared/registration';
 import { agentViewRegistration } from './agent-view';
+import { cnbUsageViewRegistration } from './cnb-usage';
 import { chatWebviewRegistration } from './host';
 import { templatesViewRegistration } from './templates-view';
 
@@ -12,5 +13,6 @@ import { templatesViewRegistration } from './templates-view';
 export const webviewRegistrations: readonly Registration[] = [
   chatWebviewRegistration,
   templatesViewRegistration,
-  agentViewRegistration
+  agentViewRegistration,
+  cnbUsageViewRegistration
 ];

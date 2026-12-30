@@ -7,17 +7,18 @@
  *          3. 通过 webview.postMessage / onDidReceiveMessage 做扩展 ⇄ 页面 双向通信
  *          消息协议（页面→扩展）：ready / sendMessage / requestViewList / requestExtensionInfo /
  *                                requestFileIcons / requestSnapshot / nodeCommand /
- *                                nodeContextMenu / refreshView
- *          消息协议（扩展→页面）：reply / info / viewList / extensionInfo / fileIcons / snapshot
+ *                                nodeContextMenu / refreshView / requestCnbUsage
+ *          消息协议（扩展→页面）：reply / info / viewList / extensionInfo / fileIcons / snapshot / cnbUsage
  */
 
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { logToVssmToolChannel } from '../shared/logger';
 import type { Registration } from '../shared/registration';
+import { cnbUsageProvider, resolveCnbUsageContext } from './cnb-usage';
 import { extractExtensionInfo, type ExtensionInfo } from './extension-info';
 import { buildFileIconUris } from './file-icons';
-import { onSourcesChanged, treeViewRegistry } from './registry';
+import { customViewRegistry, onSourcesChanged, treeViewRegistry } from './registry';
 import { getNonce, getUri } from './resources';
 
 /**
@@ -106,7 +107,14 @@ export class ChatWebviewViewProvider implements vscode.WebviewViewProvider {
             id: p.viewId,
             label: p.label ?? p.viewId,
             icon: p.icon
-          }))
+          })),
+          ...Array.from(customViewRegistry.values())
+            .filter((p) => p.isAvailable?.() !== false)
+            .map((p) => ({
+              id: p.viewId,
+              label: p.label ?? p.viewId,
+              icon: p.icon
+            }))
         ];
         this.postMessageToWebview({ type: 'viewList', views });
         break;
@@ -178,8 +186,36 @@ export class ChatWebviewViewProvider implements vscode.WebviewViewProvider {
         }
         break;
       }
+      // 页面请求 CNB 组织用量看板数据：异步拉取配额、用量与特权额度后推送
+      case 'requestCnbUsage': {
+        void this._pushCnbUsage();
+        break;
+      }
       default:
         break;
+    }
+  }
+
+  /**
+   * @brief 拉取 CNB 组织用量并推送给页面
+   * @details 失败时不抛错中断消息循环，而是把错误信息连同组织与用量管理页地址回推，
+   *          保证页面仍能展示「组织用量管理」外链并重试。
+   */
+  private async _pushCnbUsage(): Promise<void> {
+    try {
+      const data = await cnbUsageProvider.load();
+      this.postMessageToWebview({ type: 'cnbUsage', ok: true, data });
+    } catch (err) {
+      const context = resolveCnbUsageContext();
+      const error = err instanceof Error ? err.message : String(err);
+      logToVssmToolChannel(`CNB usage fetch failed: ${error}`);
+      this.postMessageToWebview({
+        type: 'cnbUsage',
+        ok: false,
+        error,
+        organization: context.organization,
+        chargeUrl: context.chargeUrl
+      });
     }
   }
 

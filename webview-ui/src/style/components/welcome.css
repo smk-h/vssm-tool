@@ -140,6 +140,10 @@
   background: rgba(122, 95, 208, 0.18);
   color: #8a72e0;
 }
+.vssm-welcome-card-icon.is-usage {
+  background: rgba(46, 160, 67, 0.18);
+  color: #2ea043;
+}
 .vssm-welcome-card-icon.is-default {
   background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   color: var(--vscode-descriptionForeground);
