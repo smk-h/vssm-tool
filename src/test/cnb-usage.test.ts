@@ -192,6 +192,41 @@ suite('CNB 用量响应映射', () => {
     );
   });
 
+  test('额外提供原始单位字段 raw（核秒 / milli_credit），特权展示单位乘以换算系数还原原始量', () => {
+    const context = { organization: 'sumu.k', chargeUrl: 'https://cnb.cool/sumu.k/-/settings/charge' };
+    // 到期后（样例特权 2026-10-31 到期）：credit 特权不计入 raw.privilegeAmount
+    const afterExpire = buildCnbUsagePayload(
+      SAMPLE_QUOTA,
+      SAMPLE_VOLUME,
+      SAMPLE_SPECIAL,
+      context,
+      '2026-12-30T00:00:00.000Z'
+    );
+    assert.deepStrictEqual(afterExpire.cards[0].raw, { free: 500000, used: 94020, freeze: 1550, privilegeAmount: 0 });
+    assert.deepStrictEqual(afterExpire.cards[1].raw, {
+      free: 576000,
+      used: 99023,
+      freeze: 0,
+      privilegeAmount: 3200 * 3600
+    });
+    assert.deepStrictEqual(afterExpire.cards[2].raw, {
+      free: 5760000,
+      used: 111853,
+      freeze: 57600,
+      privilegeAmount: 18888 * 3600
+    });
+
+    // 到期前：credit 特权 1024 Credits → 1024000 milli_credit
+    const beforeExpire = buildCnbUsagePayload(
+      SAMPLE_QUOTA,
+      SAMPLE_VOLUME,
+      SAMPLE_SPECIAL,
+      context,
+      '2026-10-01T00:00:00.000Z'
+    );
+    assert.strictEqual(beforeExpire.cards[0].raw.privilegeAmount, 1024 * 1000);
+  });
+
   test('特权额度在到期前正常展示，到期后视为暂无配额', () => {
     const context = { organization: 'sumu.k', chargeUrl: 'https://cnb.cool/sumu.k/-/settings/charge' };
     const beforeExpire = buildCnbUsagePayload(
@@ -215,6 +250,26 @@ suite('CNB 用量响应映射', () => {
       expire: '2026-10-31T15:59:59Z'
     });
     assert.strictEqual(afterExpire.cards[0].privilege, null, '到期时刻及之后不应再展示该特权额度');
+  });
+
+  test('到期时间为 9999 开头的永久哨兵值时按永久有效处理（expire 为 null，与官网一致不显示过期日期）', () => {
+    const special: CnbSpecialAmountResponse = {
+      ...SAMPLE_SPECIAL,
+      credit_expire: '9999-12-31T15:59:59Z'
+    };
+    const payload = buildCnbUsagePayload(
+      SAMPLE_QUOTA,
+      SAMPLE_VOLUME,
+      special,
+      { organization: 'sumu.k', chargeUrl: 'https://cnb.cool/sumu.k/-/settings/charge' },
+      '2026-10-01T00:00:00.000Z'
+    );
+
+    assert.deepStrictEqual(payload.cards[0].privilege, {
+      amount: 1024,
+      description: '天才程序节限时特权',
+      expire: null
+    });
   });
 
   test('响应字段缺失时按 0 / 空处理，不抛错', () => {

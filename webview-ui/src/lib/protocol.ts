@@ -92,12 +92,23 @@ export interface CnbUsagePrivilege {
   expire: string | null;
 }
 
+/** @brief 卡片原始单位数值（核秒或 milli_credit，与扩展侧 CnbUsageCardRaw 对齐） */
+export interface CnbUsageCardRaw {
+  free: number;
+  used: number;
+  freeze: number;
+  /** @brief 生效中的特权配额原始量（无特权或已过期为 0） */
+  privilegeAmount: number;
+}
+
 /** @brief 单张用量卡片（与扩展侧 src/webview/cnb-usage.ts 的 CnbUsageCard 对齐） */
 export interface CnbUsageCard {
   id: string;
   label: string;
   unit: CnbUsageUnit;
   monthly: CnbUsageMonthly;
+  /** @brief 原始单位数值（核秒或 milli_credit），用于精确分摊与百分比计算 */
+  raw: CnbUsageCardRaw;
   privilege: CnbUsagePrivilege | null;
 }
 

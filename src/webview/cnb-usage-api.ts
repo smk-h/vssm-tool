@@ -37,6 +37,18 @@ export interface CnbUsagePrivilege {
   expire: string | null;
 }
 
+/** @brief 卡片原始单位数值（核秒或 milli_credit），供与官网一致的整数分摊、百分比与明细计算 */
+export interface CnbUsageCardRaw {
+  /** @brief 免费配额原始量（核秒或 milli_credit） */
+  free: number;
+  /** @brief 本月已用原始量（核秒或 milli_credit） */
+  used: number;
+  /** @brief 预冻结原始量（核秒或 milli_credit） */
+  freeze: number;
+  /** @brief 生效中的特权配额原始量（核秒或 milli_credit）；无特权或已过期时为 0 */
+  privilegeAmount: number;
+}
+
 /** @brief 单张用量卡片数据 */
 export interface CnbUsageCard {
   /** @brief 稳定 id（ai-credits / build-cpu / develop-cpu / build-gpu / develop-gpu） */
@@ -47,6 +59,8 @@ export interface CnbUsageCard {
   unit: CnbUsageUnit;
   /** @brief 月度额度与用量 */
   monthly: CnbUsageMonthly;
+  /** @brief 原始单位数值（避免先换算再分摊造成的浮点舍入误差，与官网统计口径一致） */
+  raw: CnbUsageCardRaw;
   /** @brief 特权额度；无特权额度时为 null（页面显示「暂无配额」） */
   privilege: CnbUsagePrivilege | null;
 }
@@ -220,8 +234,11 @@ function buildCard(args: {
   nowMs: number;
 }): CnbUsageCard {
   const privilegeValue = toNumber(args.privilegeAmount);
+  // 官网约定以 "9999" 开头的到期时间为永久有效哨兵值（!String(expire_at).startsWith('9999') 才不展示过期文案）
   const privilegeExpire =
-    typeof args.privilegeExpire === 'string' && args.privilegeExpire ? args.privilegeExpire : null;
+    typeof args.privilegeExpire === 'string' && args.privilegeExpire && !args.privilegeExpire.startsWith('9999')
+      ? args.privilegeExpire
+      : null;
   const privilegeExpired = isExpiredAt(privilegeExpire, args.nowMs);
   const privilege: CnbUsagePrivilege | null =
     privilegeValue > 0 && !privilegeExpired
@@ -241,6 +258,13 @@ function buildCard(args: {
       free: round(toNumber(args.bucket?.free) / args.divisor),
       used: round(toNumber(args.usedRaw) / args.divisor),
       freeze: round(toNumber(args.freezeRaw) / args.divisor)
+    },
+    raw: {
+      free: toNumber(args.bucket?.free),
+      used: toNumber(args.usedRaw),
+      freeze: toNumber(args.freezeRaw),
+      // 特权接口给的是展示单位（Credits/核时），乘换算系数还原为整数原始单位（与官网 Or(size) 一致）
+      privilegeAmount: privilege ? privilegeValue * args.divisor : 0
     },
     privilege
   };

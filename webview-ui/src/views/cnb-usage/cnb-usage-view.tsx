@@ -2,6 +2,12 @@ import { Codicon } from '@/components/codicon';
 import { IconButton } from '@/components/icon-button';
 import { useCnbUsage } from '@/hooks/use-cnb-usage';
 import type { CnbUsageCard, CnbUsageUnit } from '@/lib/protocol';
+import {
+  allocateCnbUsage,
+  calcCnbPercentText,
+  formatCnbAmount,
+  formatCnbAmountWithUnit
+} from '../../../../src/shared/cnb-usage-stats';
 
 /**
  * @brief CNB 用量看板的 viewId
@@ -53,28 +59,6 @@ function buildDetailUrl(chargeUrl: string, cardId: string): string {
   return `${base}/${route}?month=${month}`;
 }
 
-/** @brief 数值格式化：千分位 + 固定两位小数（对齐 CNB 官方用量页 1,600.00 的写法） */
-function formatAmount(value: number): string {
-  return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-/** @brief 按单位返回展示单位文案 */
-function formatUnit(unit: CnbUsageUnit): string {
-  return unit === 'credit' ? 'Credits' : '核时';
-}
-
-/**
- * @brief 计算某项额度自身的已用百分比（0~100）
- * @details 分母是该项额度自身的核时（而非本月总额度），所以免费配额 1600 用满即为 100%；
- *          额度为 0 时分母无意义，返回 0。
- */
-function calcOwnPercent(usedAmount: number, quotaAmount: number): number {
-  if (quotaAmount <= 0) {
-    return 0;
-  }
-  return Math.min(100, Math.max(0, (usedAmount / quotaAmount) * 100));
-}
-
 /** @brief 把 ISO 时间格式化为本地时间字符串 */
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -101,15 +85,20 @@ function isExpired(expire: string | null): boolean {
   return !Number.isNaN(time) && time < Date.now();
 }
 
-/** @brief 把 ISO 到期时间格式化为 YYYY-MM-DD（本地时区） */
+/**
+ * @brief 把 ISO 到期时间格式化为 YYYY-MM-DD（按 Asia/Shanghai 时区，与官网一致）
+ * @details 官网用 dayjs(...).tz('Asia/Shanghai').format('YYYY-MM-DD')；
+ *          UTC+8 无夏令时，加 8 小时后读 UTC 日期分量即可避免受客户端本地时区影响而差一天。
+ */
 function formatExpireDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso.slice(0, 10);
   }
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+  const shanghai = new Date(date.getTime() + 8 * 3600 * 1000);
+  const year = shanghai.getUTCFullYear();
+  const month = String(shanghai.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shanghai.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
@@ -134,9 +123,11 @@ interface QuotaSectionProps {
   label: string;
   /** @brief 特权段标题使用彩虹渐变字 */
   isPrivilege?: boolean;
+  /** @brief 归属该配额的已用量（原始单位：核秒或 milli_credit） */
   usedAmount: number;
-  /** @brief 归属该配额的预冻结量（大于 0 时才在明细中展示） */
+  /** @brief 归属该配额的预冻结量（原始单位，大于 0 时才在明细中展示） */
   freezeAmount?: number;
+  /** @brief 该段自身配额（原始单位） */
   quotaAmount: number;
   unit: CnbUsageUnit;
   /** @brief 仅特权段传入 ISO 到期时间；undefined 表示免费段不渲染到期信息 */
@@ -145,8 +136,10 @@ interface QuotaSectionProps {
 
 /**
  * @brief 单个配额分段（免费配额或一项特权配额），格式对齐 CNB 官方用量页
- * @details 首行左侧标题、右侧大号百分比（整数大、小数与 % 小），下方细进度条（用满显示红色）；
- *          末行展示「已用 x，预冻结 y / 月配额 z」，有到期时间的特权在右侧展示过期日期。
+ * @details 首行左侧标题、右侧大号百分比（整数大、小数与 % 小），下方细进度条（四舍五入后 >=100% 显示红色）；
+ *          百分比与进度条分子均计入该段预冻结；超额时百分比保留真实值，进度条宽度封顶 100%。
+ *          末行展示「已用 x，预冻结 y / 月配额 z」（y 为 0 时不展示预冻结，z 格式化为 0.00 时不展示配额段），
+ *          有到期时间的特权在右侧展示过期日期。
  */
 function QuotaSection({
   label,
@@ -157,10 +150,13 @@ function QuotaSection({
   unit,
   expire
 }: QuotaSectionProps) {
-  const percent = calcOwnPercent(usedAmount, quotaAmount);
+  // 与官网一致用 toFixed(2) 后的字符串判断 >=100：99.999% 显示为 100.00% 时进度条同步变红
+  const percentText = calcCnbPercentText(usedAmount, freezeAmount, quotaAmount);
+  const percentValue = Number(percentText);
   // 拆成整数与小数两段，便于分别控制字号还原官方大号百分比
-  const [intPart, fracPart] = percent.toFixed(2).split('.');
-  const unitText = formatUnit(unit);
+  const [intPart, fracPart] = percentText.split('.');
+  const quotaText = formatCnbAmount(quotaAmount, unit);
+  const barWidth = percentValue > 0 ? `max(3px, ${Math.min(100, percentValue)}%)` : '0%';
 
   return (
     <section className="vssm-usage-quota">
@@ -172,19 +168,19 @@ function QuotaSection({
         </span>
       </div>
       <div
-        className={`vssm-usage-quota-bar${percent >= 100 ? ' is-full' : ''}`}
+        className={`vssm-usage-quota-bar${percentValue >= 100 ? ' is-full' : ''}`}
         role="progressbar"
         aria-label={`${label} 使用进度`}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(percent)}>
-        <span className="vssm-usage-quota-bar-fill" style={{ width: percent > 0 ? `max(3px, ${percent}%)` : '0%' }} />
+        aria-valuenow={Math.min(100, Math.max(0, Math.round(percentValue)))}>
+        <span className="vssm-usage-quota-bar-fill" style={{ width: barWidth }} />
       </div>
       <div className="vssm-usage-quota-foot">
         <p className="vssm-usage-quota-detail">
-          {`已用 ${formatAmount(usedAmount)} ${unitText}`}
-          {freezeAmount > 0 ? `，预冻结 ${formatAmount(freezeAmount)} ${unitText}` : ''}
-          {` / 月配额 ${formatAmount(quotaAmount)} ${unitText}`}
+          {`已用 ${formatCnbAmountWithUnit(usedAmount, unit)}`}
+          {freezeAmount > 0 ? `，预冻结 ${formatCnbAmountWithUnit(freezeAmount, unit)}` : ''}
+          {quotaText !== '0.00' ? ` / 月配额 ${formatCnbAmountWithUnit(quotaAmount, unit)}` : ''}
         </p>
         {expire !== undefined && <ExpireDate expire={expire} />}
       </div>
@@ -195,20 +191,18 @@ function QuotaSection({
 /**
  * @brief 单张资源卡片（对齐 CNB 官方用量卡片的分段格式）
  * @details 免费配额大于 0 时展示免费配额段，特权额度存在时展示特权段（标题取特权说明，无说明回退「特权额度」）；
- *          免费配额为 0 时只展示特权段（与官方 GPU 卡片一致）；本月无额度且无特权且无预冻结时展示「暂无配额」。
+ *          免费配额为 0 时只展示特权段（与官方 GPU 卡片一致）；两段都不存在时展示「暂无配额」（避免出现空白卡片）。
  */
 function UsageCard({ card, chargeUrl }: { card: CnbUsageCard; chargeUrl: string }) {
   const style = CARD_STYLES[card.id] ?? FALLBACK_CARD_STYLE;
-  const { total, free, used, freeze } = card.monthly;
+  // 统计与格式化全程用原始单位（核秒 / milli_credit），与官网一致避免浮点舍入误差
+  const { free, used, freeze } = card.raw;
   // 防御性过滤：已过期的特权额度按无配额展示，不显示名称/配额/到期时间
   const privilege = card.privilege && !isExpired(card.privilege.expire) ? card.privilege : null;
-  const empty = total <= 0 && privilege === null && freeze <= 0;
-  // 接口只给总已用与总预冻结，按「先免费后特权」顺序抵扣：
-  // 免费用满后超出用量计入特权已用；免费剩余额度内的预冻结计入免费段，其余计入特权段
-  const freeUsed = Math.min(Math.max(used, 0), free);
-  const freeFreeze = Math.min(Math.max(freeze, 0), Math.max(free - freeUsed, 0));
-  const privilegeUsed = privilege ? Math.min(Math.max(used - free, 0), privilege.amount) : 0;
-  const privilegeFreeze = Math.max(freeze - freeFreeze, 0);
+  const privilegeRaw = privilege ? card.raw.privilegeAmount : null;
+  const empty = free <= 0 && privilege === null;
+  // 接口只给总已用与总预冻结，分摊规则与官网一致（含预冻结按段剩余额度封顶、末尾段承接超额已用）
+  const { freeUsed, freeFreeze, privilegeUsed, privilegeFreeze } = allocateCnbUsage(used, freeze, free, privilegeRaw);
   // 每张卡链接到自己的用量详情子页（含类型子路由与月份），而不是统一的组织用量总页
   const detailUrl = buildDetailUrl(chargeUrl, card.id);
 
@@ -239,13 +233,13 @@ function UsageCard({ card, chargeUrl }: { card: CnbUsageCard; chargeUrl: string 
               unit={card.unit}
             />
           )}
-          {privilege && (
+          {privilege && privilegeRaw !== null && (
             <QuotaSection
               label={privilege.description || '特权额度'}
               isPrivilege
               usedAmount={privilegeUsed}
               freezeAmount={privilegeFreeze}
-              quotaAmount={privilege.amount}
+              quotaAmount={privilegeRaw}
               unit={card.unit}
               expire={privilege.expire}
             />
