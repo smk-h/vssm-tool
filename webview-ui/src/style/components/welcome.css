@@ -84,7 +84,7 @@
   text-transform: uppercase;
 }
 .vssm-welcome-section-title::after {
-  content: "";
+  content: '';
   flex: 1;
   height: 1px;
   background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
@@ -140,9 +140,15 @@
   background: rgba(122, 95, 208, 0.18);
   color: #8a72e0;
 }
+/* CNB Usage 图标：中性浅灰底（同 is-default）衬托官方橙色 #ff6200，避免浅橙底叠橙色标显浑 */
 .vssm-welcome-card-icon.is-usage {
-  background: rgba(46, 160, 67, 0.18);
-  color: #2ea043;
+  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  color: #ff6200;
+}
+/* 官方 Logo 尺寸略大于线条图标以保证细节清晰，外框尺寸与其他卡片一致 */
+.vssm-welcome-card-icon.is-usage svg {
+  width: 20px;
+  height: 20px;
 }
 .vssm-welcome-card-icon.is-default {
   background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
