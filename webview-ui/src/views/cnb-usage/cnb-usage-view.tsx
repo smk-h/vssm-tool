@@ -21,6 +21,38 @@ const CARD_STYLES: Record<string, { icon: string; tint: string }> = {
 /** @brief 未登记卡片 id 的兜底样式 */
 const FALLBACK_CARD_STYLE = { icon: 'usage', tint: 'is-default' };
 
+/**
+ * @brief 卡片 id → CNB 官网「用量详情」子路由段
+ * @details 取自官网前端 resourceToRoute 映射（d8w.* → fcq.*）：
+ *          构建 CPU → events、开发 CPU → workspaces、构建 GPU → events_gpu、开发 GPU → workspaces_gpu、AI Credits → credit。
+ */
+const DETAIL_ROUTE_MAP: Record<string, string> = {
+  'ai-credits': 'credit',
+  'build-cpu': 'events',
+  'develop-cpu': 'workspaces',
+  'build-gpu': 'events_gpu',
+  'develop-gpu': 'workspaces_gpu'
+};
+
+/**
+ * @brief 拼接当前卡片对应的 CNB 官网「用量详情」完整地址
+ * @details 官网格式为 `{base}/{org}/-/settings/charge/{子路由}?month=YYYY-MM`，
+ *          month 按 Asia/Shanghai 时区取当前月份（UTC+8 无夏令时，加 8 小时后截取 ISO 前 7 位即可）。
+ *          未登记的卡片 id 回退到组织用量总页 chargeUrl。
+ */
+function buildDetailUrl(chargeUrl: string, cardId: string): string {
+  if (!chargeUrl) {
+    return '';
+  }
+  const base = chargeUrl.replace(/\/+$/, '');
+  const route = DETAIL_ROUTE_MAP[cardId];
+  if (!route) {
+    return base;
+  }
+  const month = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7);
+  return `${base}/${route}?month=${month}`;
+}
+
 /** @brief 数值格式化：千分位 + 固定两位小数（对齐 CNB 官方用量页 1,600.00 的写法） */
 function formatAmount(value: number): string {
   return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -177,6 +209,8 @@ function UsageCard({ card, chargeUrl }: { card: CnbUsageCard; chargeUrl: string 
   const freeFreeze = Math.min(Math.max(freeze, 0), Math.max(free - freeUsed, 0));
   const privilegeUsed = privilege ? Math.min(Math.max(used - free, 0), privilege.amount) : 0;
   const privilegeFreeze = Math.max(freeze - freeFreeze, 0);
+  // 每张卡链接到自己的用量详情子页（含类型子路由与月份），而不是统一的组织用量总页
+  const detailUrl = buildDetailUrl(chargeUrl, card.id);
 
   return (
     <article className={`vssm-usage-card${empty ? ' is-empty' : ''}`}>
@@ -185,8 +219,8 @@ function UsageCard({ card, chargeUrl }: { card: CnbUsageCard; chargeUrl: string 
           <Codicon name={style.icon} />
         </span>
         <h3 className="vssm-usage-card-title">{card.label}</h3>
-        {chargeUrl && (
-          <a className="vssm-usage-detail-link" href={chargeUrl} target="_blank" rel="noreferrer" title={chargeUrl}>
+        {detailUrl && (
+          <a className="vssm-usage-detail-link" href={detailUrl} target="_blank" rel="noreferrer" title={detailUrl}>
             用量详情
           </a>
         )}
