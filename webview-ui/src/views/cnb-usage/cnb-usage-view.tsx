@@ -21,15 +21,26 @@ const CARD_STYLES: Record<string, { icon: string; tint: string }> = {
 /** @brief 未登记卡片 id 的兜底样式 */
 const FALLBACK_CARD_STYLE = { icon: 'usage', tint: 'is-default' };
 
-/** @brief 数值格式化：千分位 + 最多两位小数 */
-function formatNumber(value: number): string {
-  return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+/** @brief 数值格式化：千分位 + 固定两位小数（对齐 CNB 官方用量页 1,600.00 的写法） */
+function formatAmount(value: number): string {
+  return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** @brief 按单位格式化额度/用量 */
-function formatValue(value: number, unit: CnbUsageUnit): string {
-  const text = formatNumber(value);
-  return unit === 'credit' ? `${text} Credits` : `${text} 核时`;
+/** @brief 按单位返回展示单位文案 */
+function formatUnit(unit: CnbUsageUnit): string {
+  return unit === 'credit' ? 'Credits' : '核时';
+}
+
+/**
+ * @brief 计算某项额度自身的已用百分比（0~100）
+ * @details 分母是该项额度自身的核时（而非本月总额度），所以免费配额 1600 用满即为 100%；
+ *          额度为 0 时分母无意义，返回 0。
+ */
+function calcOwnPercent(usedAmount: number, quotaAmount: number): number {
+  if (quotaAmount <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, (usedAmount / quotaAmount) * 100));
 }
 
 /** @brief 把 ISO 时间格式化为本地时间字符串 */
@@ -58,42 +69,114 @@ function isExpired(expire: string | null): boolean {
   return !Number.isNaN(time) && time < Date.now();
 }
 
-/**
- * @brief 渲染特权额度的到期时间
- * @details expire 为 null 表示永久有效；有具体时间时标注到期时间，已过期则追加「已过期」标记。
- */
-function ExpireLine({ expire }: { expire: string | null }) {
-  if (!expire) {
-    return <p className="vssm-usage-expire">到期时间：永久有效</p>;
+/** @brief 把 ISO 到期时间格式化为 YYYY-MM-DD（本地时区） */
+function formatExpireDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso.slice(0, 10);
   }
-  const expired = isExpired(expire);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * @brief 渲染特权到期日期
+ * @details expire 为 null 表示永久有效，与 CNB 官方一致不展示过期文案；
+ *          有具体时间时在配额明细行右侧展示「过期于YYYY-MM-DD」。
+ */
+function ExpireDate({ expire }: { expire: string | null }) {
+  if (!expire) {
+    return null;
+  }
   return (
-    <p className={`vssm-usage-expire${expired ? ' is-expired' : ''}`}>
-      到期时间：{formatTime(expire)}
-      {expired && <span className="vssm-usage-expire-tag">已过期</span>}
-    </p>
+    <span className={`vssm-usage-expire${isExpired(expire) ? ' is-expired' : ''}`}>
+      过期于{formatExpireDate(expire)}
+    </span>
+  );
+}
+
+interface QuotaSectionProps {
+  /** @brief 段标题（免费配额固定为「免费配额」，特权段取特权说明） */
+  label: string;
+  /** @brief 特权段标题使用彩虹渐变字 */
+  isPrivilege?: boolean;
+  usedAmount: number;
+  /** @brief 归属该配额的预冻结量（大于 0 时才在明细中展示） */
+  freezeAmount?: number;
+  quotaAmount: number;
+  unit: CnbUsageUnit;
+  /** @brief 仅特权段传入 ISO 到期时间；undefined 表示免费段不渲染到期信息 */
+  expire?: string | null;
+}
+
+/**
+ * @brief 单个配额分段（免费配额或一项特权配额），格式对齐 CNB 官方用量页
+ * @details 首行左侧标题、右侧大号百分比（整数大、小数与 % 小），下方细进度条（用满显示红色）；
+ *          末行展示「已用 x，预冻结 y / 月配额 z」，有到期时间的特权在右侧展示过期日期。
+ */
+function QuotaSection({
+  label,
+  isPrivilege = false,
+  usedAmount,
+  freezeAmount = 0,
+  quotaAmount,
+  unit,
+  expire
+}: QuotaSectionProps) {
+  const percent = calcOwnPercent(usedAmount, quotaAmount);
+  // 拆成整数与小数两段，便于分别控制字号还原官方大号百分比
+  const [intPart, fracPart] = percent.toFixed(2).split('.');
+  const unitText = formatUnit(unit);
+
+  return (
+    <section className="vssm-usage-quota">
+      <div className="vssm-usage-quota-head">
+        <span className={`vssm-usage-quota-label${isPrivilege ? ' is-privilege' : ''}`}>{label}</span>
+        <span className="vssm-usage-quota-percent">
+          <span className="vssm-usage-quota-percent-int">{intPart}</span>
+          <span className="vssm-usage-quota-percent-frac">.{fracPart}%</span>
+        </span>
+      </div>
+      <div
+        className={`vssm-usage-quota-bar${percent >= 100 ? ' is-full' : ''}`}
+        role="progressbar"
+        aria-label={`${label} 使用进度`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(percent)}>
+        <span className="vssm-usage-quota-bar-fill" style={{ width: percent > 0 ? `max(3px, ${percent}%)` : '0%' }} />
+      </div>
+      <div className="vssm-usage-quota-foot">
+        <p className="vssm-usage-quota-detail">
+          {`已用 ${formatAmount(usedAmount)} ${unitText}`}
+          {freezeAmount > 0 ? `，预冻结 ${formatAmount(freezeAmount)} ${unitText}` : ''}
+          {` / 月配额 ${formatAmount(quotaAmount)} ${unitText}`}
+        </p>
+        {expire !== undefined && <ExpireDate expire={expire} />}
+      </div>
+    </section>
   );
 }
 
 /**
- * @brief 单张资源卡片
- * @details 本月无额度且无特权额度时直接展示「暂无配额」；
- *          否则展示本月额度 / 已用 / 剩余、使用进度条（含预冻结段）、免费额度与特权额度（含到期时间）。
- *          剩余额度会扣除预冻结；预冻结仅在大于 0 时显示。
+ * @brief 单张资源卡片（对齐 CNB 官方用量卡片的分段格式）
+ * @details 免费配额大于 0 时展示免费配额段，特权额度存在时展示特权段（标题取特权说明，无说明回退「特权额度」）；
+ *          免费配额为 0 时只展示特权段（与官方 GPU 卡片一致）；本月无额度且无特权且无预冻结时展示「暂无配额」。
  */
-function UsageCard({ card }: { card: CnbUsageCard }) {
+function UsageCard({ card, chargeUrl }: { card: CnbUsageCard; chargeUrl: string }) {
   const style = CARD_STYLES[card.id] ?? FALLBACK_CARD_STYLE;
   const { total, free, used, freeze } = card.monthly;
-  // 防御性过滤：已过期的特权额度按无配额展示，不显示金额/说明/到期时间
+  // 防御性过滤：已过期的特权额度按无配额展示，不显示名称/配额/到期时间
   const privilege = card.privilege && !isExpired(card.privilege.expire) ? card.privilege : null;
   const empty = total <= 0 && privilege === null && freeze <= 0;
-  const remaining = Math.max(total - used - freeze, 0);
-  const usedPercent = total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0;
-  const freezePercent = total > 0 ? Math.min(100 - usedPercent, Math.max(0, (freeze / total) * 100)) : 0;
-  const occupiedPercent = usedPercent + freezePercent;
-  const high = occupiedPercent >= 90;
-  const freeShare = total > 0 ? Math.min(100, Math.max(0, (free / total) * 100)) : 0;
-  const privilegeShare = privilege && total > 0 ? (privilege.amount / total) * 100 : null;
+  // 接口只给总已用与总预冻结，按「先免费后特权」顺序抵扣：
+  // 免费用满后超出用量计入特权已用；免费剩余额度内的预冻结计入免费段，其余计入特权段
+  const freeUsed = Math.min(Math.max(used, 0), free);
+  const freeFreeze = Math.min(Math.max(freeze, 0), Math.max(free - freeUsed, 0));
+  const privilegeUsed = privilege ? Math.min(Math.max(used - free, 0), privilege.amount) : 0;
+  const privilegeFreeze = Math.max(freeze - freeFreeze, 0);
 
   return (
     <article className={`vssm-usage-card${empty ? ' is-empty' : ''}`}>
@@ -102,74 +185,38 @@ function UsageCard({ card }: { card: CnbUsageCard }) {
           <Codicon name={style.icon} />
         </span>
         <h3 className="vssm-usage-card-title">{card.label}</h3>
+        {chargeUrl && (
+          <a className="vssm-usage-detail-link" href={chargeUrl} target="_blank" rel="noreferrer" title={chargeUrl}>
+            用量详情
+          </a>
+        )}
       </header>
 
       {empty ? (
         <p className="vssm-usage-empty">暂无配额</p>
       ) : (
-        <>
-          <div className="vssm-usage-stats">
-            <div className="vssm-usage-stat">
-              <span className="vssm-usage-stat-label">本月额度</span>
-              <span className="vssm-usage-stat-value">{formatValue(total, card.unit)}</span>
-            </div>
-            <div className="vssm-usage-stat">
-              <span className="vssm-usage-stat-label">已用</span>
-              <span className="vssm-usage-stat-value">{formatValue(used, card.unit)}</span>
-            </div>
-            <div className="vssm-usage-stat">
-              <span className="vssm-usage-stat-label">剩余</span>
-              <span className="vssm-usage-stat-value">{formatValue(remaining, card.unit)}</span>
-            </div>
-          </div>
-
-          <div
-            className={`vssm-usage-bar${high ? ' is-high' : ''}`}
-            role="progressbar"
-            aria-label={`${card.label} 使用进度`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(occupiedPercent)}>
-            <span className="vssm-usage-bar-fill" style={{ width: `${usedPercent}%` }} />
-            {freezePercent > 0 && <span className="vssm-usage-bar-freeze" style={{ width: `${freezePercent}%` }} />}
-          </div>
-
-          <div className="vssm-usage-meta">
-            <span title={`占本月总额度 ${freeShare.toFixed(1)}%`}>
-              免费额度 {formatValue(free, card.unit)} · 占 {freeShare.toFixed(1)}%
-            </span>
-            <span>已用 {usedPercent.toFixed(1)}%</span>
-          </div>
-
-          {freeze > 0 && (
-            <div className="vssm-usage-freeze" title="预冻结：in-flight 流水线/工作区预扣费，完成后结算为已用">
-              <span className="vssm-usage-freeze-label">预冻结</span>
-              <span className="vssm-usage-freeze-value">{formatValue(freeze, card.unit)}</span>
-            </div>
+        <div className="vssm-usage-quota-list">
+          {free > 0 && (
+            <QuotaSection
+              label="免费配额"
+              usedAmount={freeUsed}
+              freezeAmount={freeFreeze}
+              quotaAmount={free}
+              unit={card.unit}
+            />
           )}
-
-          <div className="vssm-usage-privilege">
-            {privilege ? (
-              <>
-                <div className="vssm-usage-privilege-row">
-                  <span className="vssm-usage-privilege-label">特权额度</span>
-                  <span className="vssm-usage-privilege-value">
-                    {formatValue(privilege.amount, card.unit)}
-                    {privilegeShare !== null && (
-                      <span className="vssm-usage-share" title={`占本月总额度 ${privilegeShare.toFixed(1)}%`}>
-                        占 {privilegeShare.toFixed(1)}%
-                      </span>
-                    )}
-                  </span>
-                </div>
-                {privilege.description && <p className="vssm-usage-privilege-desc">{privilege.description}</p>}
-                <ExpireLine expire={privilege.expire} />
-              </>
-            ) : (
-              <p className="vssm-usage-privilege-empty">特权额度：暂无配额</p>
-            )}
-          </div>
-        </>
+          {privilege && (
+            <QuotaSection
+              label={privilege.description || '特权额度'}
+              isPrivilege
+              usedAmount={privilegeUsed}
+              freezeAmount={privilegeFreeze}
+              quotaAmount={privilege.amount}
+              unit={card.unit}
+              expire={privilege.expire}
+            />
+          )}
+        </div>
       )}
     </article>
   );
@@ -211,7 +258,7 @@ export function CnbUsageView() {
       {data ? (
         <div className="vssm-usage-grid">
           {data.cards.map((card) => (
-            <UsageCard key={card.id} card={card} />
+            <UsageCard key={card.id} card={card} chargeUrl={data.chargeUrl || chargeUrl} />
           ))}
         </div>
       ) : error ? (

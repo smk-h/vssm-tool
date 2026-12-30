@@ -156,145 +156,107 @@
   color: var(--vscode-descriptionForeground);
 }
 
-/* ── 月度额度 / 用量 / 进度条 ─────────────────────────────── */
-.vssm-usage-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+/* 卡片右上角「用量详情」外链（纯文字链接，对齐 CNB 官方卡片） */
+.vssm-usage-detail-link {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--vscode-textLink-foreground, #3794ff);
+  text-decoration: none;
+  white-space: nowrap;
 }
-.vssm-usage-stat {
-  min-width: 0;
+.vssm-usage-detail-link:hover {
+  color: var(--vscode-textLink-activeForeground, #3794ff);
+  text-decoration: underline;
+}
+
+/* ── 配额分段（对齐 CNB 官方用量卡片格式）───────────────────── */
+.vssm-usage-quota-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 14px;
 }
-.vssm-usage-stat-label {
-  font-size: 10.5px;
-  color: var(--vscode-descriptionForeground);
+.vssm-usage-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.vssm-usage-stat-value {
+.vssm-usage-quota-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vssm-usage-quota-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--vscode-foreground);
-  overflow-wrap: anywhere;
 }
-.vssm-usage-bar {
-  display: flex;
-  height: 6px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+/* 特权名称沿用 CNB 官方的彩虹渐变字效果 */
+.vssm-usage-quota-label.is-privilege {
+  background: linear-gradient(90deg, #e55353 0%, #e58f3a 22%, #8ab832 44%, #2fa37e 66%, #3b82d6 85%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.vssm-usage-quota-percent {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1;
+  color: var(--vscode-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.vssm-usage-quota-percent-int {
+  font-size: 24px;
+  font-weight: 400;
+}
+.vssm-usage-quota-percent-frac {
+  font-size: 13px;
+  color: var(--vscode-descriptionForeground);
+}
+.vssm-usage-quota-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   overflow: hidden;
 }
-.vssm-usage-bar-fill {
+.vssm-usage-quota-bar-fill {
   display: block;
-  flex: none;
   height: 100%;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--vscode-progressBar-background, var(--vscode-button-background));
   transition: width 0.2s ease;
 }
-.vssm-usage-bar-freeze {
-  display: block;
-  flex: none;
-  height: 100%;
-  background: color-mix(
-    in srgb,
-    var(--vscode-progressBar-background, var(--vscode-button-background)) 45%,
-    transparent
-  );
-  transition: width 0.2s ease;
+/* 配额用满（100%）时进度条变为珊瑚红，与官方截图一致 */
+.vssm-usage-quota-bar.is-full .vssm-usage-quota-bar-fill {
+  background: #e05d5d;
 }
-.vssm-usage-bar.is-high .vssm-usage-bar-fill,
-.vssm-usage-bar.is-high .vssm-usage-bar-freeze {
-  background: var(--vscode-editorWarning-foreground, #cca700);
-}
-.vssm-usage-bar.is-high .vssm-usage-bar-freeze {
-  opacity: 0.5;
-}
-.vssm-usage-meta {
+.vssm-usage-quota-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 8px;
+}
+.vssm-usage-quota-detail {
+  margin: 0;
   font-size: 11px;
   color: var(--vscode-descriptionForeground);
 }
-.vssm-usage-freeze {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--vscode-editorInfo-foreground, #3794ff) 12%, transparent);
-  color: var(--vscode-editorInfo-foreground, #3794ff);
+/* 到期日期配色取自 CNB 官方 text-warning-500（--warning-color-6）：暗色 #d47f00、亮色 #fa9500；位置保持不动 */
+.vssm-usage-expire {
+  margin-left: auto;
   font-size: 11px;
-}
-.vssm-usage-freeze-value {
-  font-weight: 600;
-}
-
-/* ── 特权额度与到期时间 ──────────────────────────────────── */
-.vssm-usage-privilege {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 8px;
-  border-top: 1px dashed color-mix(in srgb, var(--vscode-foreground) 16%, transparent);
-}
-.vssm-usage-privilege-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.vssm-usage-privilege-label {
-  font-size: 11px;
-  color: var(--vscode-descriptionForeground);
-}
-.vssm-usage-privilege-value {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--vscode-foreground);
-}
-.vssm-usage-share {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--vscode-descriptionForeground);
+  font-weight: 500;
+  color: #d47f00;
   white-space: nowrap;
 }
-.vssm-usage-privilege-desc {
-  margin: 0;
-  font-size: 11px;
-  color: var(--vscode-descriptionForeground);
-}
-.vssm-usage-expire {
-  margin: 2px 0 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--vscode-descriptionForeground);
+/* :where() 不增加优先级，确保下方 is-expired 的红色仍能覆盖 */
+:where(body.vscode-light, body.vscode-high-contrast-light) .vssm-usage-expire {
+  color: #fa9500;
 }
 .vssm-usage-expire.is-expired {
-  color: var(--vscode-editorWarning-foreground, #cca700);
-}
-.vssm-usage-expire-tag {
-  padding: 0 5px;
-  border-radius: 8px;
-  border: 1px solid currentColor;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.vssm-usage-privilege-empty {
-  margin: 0;
-  font-size: 11px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--vscode-errorForeground, #f48771);
 }
 
 /* ── 加载 / 错误状态 ─────────────────────────────────────── */
