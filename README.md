@@ -6,7 +6,6 @@
 
 [![Static Badge](https://img.shields.io/badge/Marketplace-扩展主页-blue?style=for-the-badge&logoSize=3)](https://marketplace.visualstudio.com/publishers/ms-vs-extensions)&nbsp;&nbsp;&nbsp;&nbsp;[![Static Badge](https://img.shields.io/badge/Marketplace-扩展管理-blue?style=for-the-badge&logoSize=3)](https://marketplace.visualstudio.com/manage/publishers/ms-vs-extensions)
 
-
 [![document](https://badgen.net/static/Document/site-docsify/cyan)](https://docs-site.github.io/site-docsify/)&nbsp;&nbsp;&nbsp;&nbsp;[![vscode-doc-cn](https://badgen.net/static/Document/vscode-doc-cn/cyan)](https://vscode.js.cn/docs)&nbsp;&nbsp;&nbsp;&nbsp;[![vscode-doc-en](https://badgen.net/static/Document/vscode-doc-cn/cyan)](https://code.visualstudio.com/docs)&nbsp;&nbsp;&nbsp;&nbsp;[![VS-Code-Extension-Doc-ZH](https://badgen.net/static/Document/VS-Code-Extension-Doc-ZH/cyan)](https://liiked.github.io/VS-Code-Extension-Doc-ZH/)
 
 ## 二、 源码构建与发布
@@ -34,9 +33,7 @@ cd vssm-tool
 npm install
 ```
 
-> 根目录 [package.json](package.json) 通过 npm workspaces 关联了 webview-ui 子工程，
-> 上述命令会同时安装主工程与子工程的全部依赖。
-> 如需按 lock 文件精确复现 CI 环境，可改用 `npm ci`。
+> 根目录 [package.json](package.json) 通过 npm workspaces 关联了 webview-ui 子工程，上述命令会同时安装主工程与子工程的全部依赖。如需按 lock 文件精确复现 CI 环境，可改用 `npm ci`。
 
 ### 3. 本地编译
 
@@ -90,20 +87,24 @@ npm run format:fix   # prettier 格式化
 
 CNB 云开发环境（`.cnb.yml` 的 `vscode` 目标）是**浏览器里运行的 code-server**，而 Extension Development Host 是桌面 Electron 窗口，浏览器无法直接拉起；同时远端终端里的 `code` 是 remote-cli，不支持 `npm run dev:host` 所需的 `--extensionDevelopmentPath` 参数。按是否需要断点调试，可选择以下方式：
 
-**方式 A：本地桌面 VS Code + Remote-SSH（支持断点调试，推荐）**
+##### 3.5.1 本地桌面 VS Code + Remote-SSH（支持断点调试，推荐）
 
-1. 本地桌面 VS Code 通过 **Remote-SSH** 连接 CNB 云环境，打开项目根目录 `/workspace/.tmp/vssm-tool`（不要只打开上级 `/workspace`，否则读取不到 `.vscode/launch.json`）。
-2. 打开「运行和调试」面板，在顶部配置下拉选择 **`Run Extension (Daily Profile)`**（也可以在命令面板执行 `调试: 选择并开始调试` 后选择它）。
-3. 按 **F5**，等待 preLaunchTask `build-all` 构建链跑完（webview 构建 → tsc 编译 → 模板拷贝），本地会弹出 **`[扩展开发宿主]`** 窗口；扩展代码从远端实时加载，支持断点调试。
-4. 可在远端日志确认开发扩展已加载：
+（1）本地桌面 VS Code 通过 **Remote-SSH** 连接 CNB 云环境，直接打开**项目根目录**（即包含 `package.json` 和 `.vscode/launch.json` 的那一层目录，具体路径以实际克隆位置为准）。注意不要只打开上级目录，否则读取不到项目根目录下的 `.vscode/launch.json`。
 
-   ```bash
-   tail -f /root/.vscode-server/data/logs/*/remoteagent.log | grep "Loading development extension"
-   # 应看到：Loading development extension at /workspace/.tmp/vssm-tool
-   ```
+（2）打开「运行和调试」面板，在顶部配置下拉选择 **`Run Extension (Daily Profile)`**（也可以在命令面板执行 `调试: 选择并开始调试` 后选择它）。
 
-   新窗口活动栏出现 VSSM 图标即启动成功。扩展宿主运行在 CNB 远端容器内，会继承 `CNB=true`、`CNB_VSCODE_WEB_URL`、`CNB_TOKEN` 等环境变量，因此 CNB Usage 看板等 CNB 相关能力可直接使用。
-5. 修改代码后重新按 F5，或在宿主窗口执行 `Developer: Reload Window`。
+（3）按 **F5**，等待 preLaunchTask `build-all` 构建链跑完（webview 构建 → tsc 编译 → 模板拷贝），本地会弹出 **`[扩展开发宿主]`** 窗口；扩展代码从远端实时加载，支持断点调试。
+
+（4）可在远端日志确认开发扩展已加载：
+
+```bash
+tail -f /root/.vscode-server/data/logs/*/remoteagent.log | grep "Loading development extension"
+# 应看到：Loading development extension at <项目根目录的绝对路径>
+```
+
+新窗口活动栏出现 VSSM 图标即启动成功。扩展宿主运行在 CNB 远端容器内，会继承 `CNB=true`、`CNB_VSCODE_WEB_URL`、`CNB_TOKEN` 等环境变量，因此 CNB Usage 看板等 CNB 相关能力可直接使用。
+
+（5）修改代码后重新按 F5，或在宿主窗口执行 `Developer: Reload Window`。
 
 > 注意 1：不要选 `Run Extension`。它通过 `--user-data-dir` / `--extensions-dir` 使用隔离的干净 profile，本机没有安装 Remote-SSH 扩展，会弹出「打开远程窗口需要扩展 'Remote - SSH'」提示并出现空白宿主窗口（无 VSSM 图标）。若想让 F5 默认可用，可删除 `.vscode/launch.json` 中 `Run Extension` 的这两个参数，或始终使用 `Run Extension (Daily Profile)`。
 >
@@ -111,7 +112,7 @@ CNB 云开发环境（`.cnb.yml` 的 `vscode` 目标）是**浏览器里运行�
 >
 > 注意 3：不要用编辑器右上角 ▶ 或终端执行 `node out/extension.js`——`vscode` 模块只存在于扩展宿主进程内部，直接运行必然报 `Cannot find module 'vscode'`。
 
-**方式 B：纯浏览器 code-server 热装验证（无断点，快速看效果）**
+##### 3.5.2 纯浏览器 code-server 热装验证（无断点，快速看效果）
 
 不离开浏览器时，可将构建产物直接安装进 code-server 的扩展目录：
 
@@ -126,9 +127,10 @@ cp -r webview-ui/dist "$D/webview-ui/"
 ```
 
 然后 `Ctrl+Shift+P` → **`Developer: Reload Window`**，侧边栏出现 VSSM-TOOL 图标即安装成功。
+
 这种方式每次改动后需重新执行上述命令并重载窗口。
 
-**方式 C：Remote-SSH 普通窗口直接覆盖已安装扩展（无断点）**
+##### 3.5.3 Remote-SSH 普通窗口直接覆盖已安装扩展（无断点）
 
 如果已经在 Remote-SSH 打开的普通远程窗口中（例如 `demo-workspace [SSH: cnb.space]`），可直接将新构建覆盖到远端已安装扩展目录再重载窗口：
 
@@ -198,7 +200,6 @@ npx @vscode/vsce publish # 需先设置 VSCE_PAT 环境变量（市场发布令�
 ## 三、 扩展配置
 
 ```json
-
 "generateClangFormat.template": "default"         // .clang-format 生成时使用的模板，"default" 为内置模板
 "generateClangFormat.customTemplatePath": ""      // .clang-format 自定义模板文件路径（优先于 template）
 
@@ -212,13 +213,12 @@ npx @vscode/vsce publish # 需先设置 VSCE_PAT 环境变量（市场发布令�
 "runNpmTask.npmTaskSource": "package.json"        // npm 任务来源，可选 "tasks.json" | "package.json"
 ```
 
-
-
 ## 四、 小徽章
 
->- [badgen.net](https://badgen.net/)
->- [Shields.io | Shields.io](https://shields.io/)
->- [For the Badge](https://forthebadge.com/)
+- [badgen.net](https://badgen.net/)
+- [Shields.io | Shields.io](https://shields.io/)
+- [For the Badge](https://forthebadge.com/)
 
 ---
+
 *本文档由 markdowncli 技能辅助生成*
