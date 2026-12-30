@@ -67,7 +67,9 @@ npm run build:webview # Vite 构建，产物输出到 webview-ui/dist/
 npm run dev:host # 构建 webview + 编译主工程 + 同步模板，然后拉起扩展开发宿主
 ```
 
-链式执行 webview 构建 → tsc 编译 → 模板拷贝，完成后通过 `code --extensionDevelopmentPath` 打开一个加载本仓库扩展的新窗口——效果等同 F5，但**不挂调试器**（需 `code` 命令在 PATH 中）。
+链式执行 webview 构建 → tsc 编译 → 模板拷贝，完成后通过 `code --extensionDevelopmentPath` 打开一个加载本仓库扩展的新窗口——效果等同 F5，但**不挂调试器**（需本地桌面版 `code` 命令在 PATH 中）。
+
+> 该命令只适用于本地桌面直接开发；在 CNB Remote-SSH 远端终端或浏览器 code-server 终端里，`code` 是 remote-cli，不支持 `--extensionDevelopmentPath`，只会打开一个加载旧版已安装扩展的普通窗口。CNB 场景请按下方 3.5 节操作。
 
 - 缺省打开测试夹具 `src/test/fixtures/demo-workspace` 作为工作区：该目录是专供命令验证的沙箱（除 sample.txt 外均被 gitignore 忽略），在里面跑 initProject 也不会弄脏仓库
 - 想换其它工作区目录时追加一个参数（相对路径按调用方 shell 的 cwd 解析）：
@@ -86,22 +88,30 @@ npm run format:fix   # prettier 格式化
 
 #### 3.5 在 CNB 云原生开发环境下启动调试
 
-CNB 云开发环境（`.cnb.yml` 的 `vscode` 目标）是**浏览器里运行的 code-server**，扩展调试有两条路径，按需选择：
+CNB 云开发环境（`.cnb.yml` 的 `vscode` 目标）是**浏览器里运行的 code-server**，而 Extension Development Host 是桌面 Electron 窗口，浏览器无法直接拉起；同时远端终端里的 `code` 是 remote-cli，不支持 `npm run dev:host` 所需的 `--extensionDevelopmentPath` 参数。按是否需要断点调试，可选择以下方式：
 
 **方式 A：本地桌面 VS Code + Remote-SSH（支持断点调试，推荐）**
 
-Extension Development Host 是桌面 Electron 窗口，浏览器环境无法拉起，
-因此需从本地桌面 VS Code 远程连接云环境后再调试：
+1. 本地桌面 VS Code 通过 **Remote-SSH** 连接 CNB 云环境，打开项目根目录 `/workspace/.tmp/vssm-tool`（不要只打开上级 `/workspace`，否则读取不到 `.vscode/launch.json`）。
+2. 打开「运行和调试」面板，在顶部配置下拉选择 **`Run Extension (Daily Profile)`**（也可以在命令面板执行 `调试: 选择并开始调试` 后选择它）。
+3. 按 **F5**，等待 preLaunchTask `build-all` 构建链跑完（webview 构建 → tsc 编译 → 模板拷贝），本地会弹出 **`[扩展开发宿主]`** 窗口；扩展代码从远端实时加载，支持断点调试。
+4. 可在远端日志确认开发扩展已加载：
 
-1. 本地 VS Code 通过 **Remote-SSH** 连接 CNB 云环境，打开 `/workspace`
-2. 打开「运行和调试」面板，下拉框选择 **`Run Extension`**（不要聚焦 `tasks.json` 后按 F5，否则会提示"没有用于调试 JSON with Comments 的扩展"）
-3. 按 **F5**，等待 preLaunchTask 构建链跑完（webview 构建 → tsc → 模板拷贝），
-   本地会弹出 **`[扩展开发宿主]`** 窗口，扩展代码从远端 `/workspace` 实时加载，支持断点
+   ```bash
+   tail -f /root/.vscode-server/data/logs/*/remoteagent.log | grep "Loading development extension"
+   # 应看到：Loading development extension at /workspace/.tmp/vssm-tool
+   ```
 
-> 注意：不要用编辑器右上角 ▶ 或终端执行 `node out/extension.js`——`vscode` 模块
-> 只存在于扩展宿主进程内部，直接运行必然报 `Cannot find module 'vscode'`。
+   新窗口活动栏出现 VSSM 图标即启动成功。扩展宿主运行在 CNB 远端容器内，会继承 `CNB=true`、`CNB_VSCODE_WEB_URL`、`CNB_TOKEN` 等环境变量，因此 CNB Usage 看板等 CNB 相关能力可直接使用。
+5. 修改代码后重新按 F5，或在宿主窗口执行 `Developer: Reload Window`。
 
-**方式 B：纯浏览器热装验证（无断点，快速看效果）**
+> 注意 1：不要选 `Run Extension`。它通过 `--user-data-dir` / `--extensions-dir` 使用隔离的干净 profile，本机没有安装 Remote-SSH 扩展，会弹出「打开远程窗口需要扩展 'Remote - SSH'」提示并出现空白宿主窗口（无 VSSM 图标）。若想让 F5 默认可用，可删除 `.vscode/launch.json` 中 `Run Extension` 的这两个参数，或始终使用 `Run Extension (Daily Profile)`。
+>
+> 注意 2：不要聚焦 `tasks.json` 后按 F5，否则会提示"没有用于调试 JSON with Comments 的扩展"。
+>
+> 注意 3：不要用编辑器右上角 ▶ 或终端执行 `node out/extension.js`——`vscode` 模块只存在于扩展宿主进程内部，直接运行必然报 `Cannot find module 'vscode'`。
+
+**方式 B：纯浏览器 code-server 热装验证（无断点，快速看效果）**
 
 不离开浏览器时，可将构建产物直接安装进 code-server 的扩展目录：
 
@@ -117,6 +127,22 @@ cp -r webview-ui/dist "$D/webview-ui/"
 
 然后 `Ctrl+Shift+P` → **`Developer: Reload Window`**，侧边栏出现 VSSM-TOOL 图标即安装成功。
 这种方式每次改动后需重新执行上述命令并重载窗口。
+
+**方式 C：Remote-SSH 普通窗口直接覆盖已安装扩展（无断点）**
+
+如果已经在 Remote-SSH 打开的普通远程窗口中（例如 `demo-workspace [SSH: cnb.space]`），可直接将新构建覆盖到远端已安装扩展目录再重载窗口：
+
+```bash
+npm run vscode:prepublish   # webview 构建 + tsc 编译 + 模板拷贝
+VERSION=$(node -p "require('./package.json').version")
+D=/root/.vscode-server/extensions/ms-vs-extensions.vssm-tool-$VERSION-universal
+mkdir -p "$D/webview-ui"
+cp package.json LICENSE.md "$D/"
+cp -r out resources "$D/"
+cp -r webview-ui/dist "$D/webview-ui/"
+```
+
+然后 `Ctrl+Shift+P` → **`Developer: Reload Window`**。目录名以实际安装版本为准，可用 `ls /root/.vscode-server/extensions | grep vssm-tool` 查看。这种方式不会启动扩展开发宿主，也不支持断点，仅适合快速验证界面效果。
 
 ### 4. 打包 VSIX
 
